@@ -1,0 +1,30 @@
+from,to,evidence,evidence_type
+VHL/PBRM1/BAP1/SETD2 status,Hypoxia / HIF programme,assumed (canonical ccRCC biology),prior
+VHL/PBRM1/BAP1/SETD2 status,Cell cycle / proliferation,assumed,prior
+Hypoxia / HIF programme,"Angiogenesis (KDR, FLT1, ESM1)",assumed (HIF -> VEGF axis),prior
+Cell cycle / proliferation,EMT / stroma,TCGA co-expression,observational
+Cell cycle / proliferation,Stage / grade,"stage IV vs I and G4 vs G1-2 enrichment, GSEA NES +3.7/+4.9",observational
+EMT / stroma,Stage / grade,GSEA NES +3.5/+4.9,observational
+"Angiogenesis (KDR, FLT1, ESM1)",Stage / grade,angio down in stage IV (t = -4.7),observational
+"Immune infiltration (26-gene, GEP)",Stage / grade,immune up in stage IV and G4 (NES +3.5),observational
+Stage / grade,Progression / PFS,textbook; strongest single predictor in TCGA,observational
+Stage / grade,Overall survival,textbook,observational
+"Angiogenesis (KDR, FLT1, ESM1)",Overall survival,"logHR -0.47 crude, -0.28 stage/grade-adjusted (p=0.03)",observational
+"Myeloid inflammation (IL6, SAA1)",Overall survival,"logHR +0.50, only 11% attenuated by stage/grade",observational
+Metabolic (FAO / OXPHOS),Overall survival,"logHR -0.47, 33% attenuated (p=0.007)",observational
+Cell cycle / proliferation,Overall survival,"logHR +0.42, 57% attenuated -> largely via stage",observational
+"Immune infiltration (26-gene, GEP)",Overall survival,crude logHR +0.19 but ~100% attenuated -> not direct,observational
+Randomised arm (ave+axi vs sunitinib),Progression / PFS,"HR 0.66 (p<1e-5), RMST +2.1 months",experimental
+"Immune infiltration (26-gene, GEP)",Randomised arm (ave+axi vs sunitinib),modifies effect: HR 0.56 immune-high vs 0.75 immune-low,experimental
+"Angiogenesis (KDR, FLT1, ESM1)",Randomised arm (ave+axi vs sunitinib),modifies effect: HR 0.90 angio-high vs 0.50 angio-low; interaction p<1e-3,experimental
+Cell cycle / proliferation,Randomised arm (ave+axi vs sunitinib),modifies effect: interaction p=0.027,experimental
+"Angiogenesis (KDR, FLT1, ESM1)",Measured expression,rho 0.86-0.96 Xena vs GDC,measurement
+"Immune infiltration (26-gene, GEP)",Measured expression,rho 0.91-0.96,measurement
+Hypoxia / HIF programme,Measured expression,rho 0.72 only - assay-fragile,measurement
+Assay / pipeline / reference build,Measured expression,42% of genes rho<0.8 between pipelines,measurement
+"IMDC / MSKCC risk, performance status",Progression / PFS,unmeasured in TCGA,unmeasured
+"IMDC / MSKCC risk, performance status",Treatment received (observational),unmeasured in TCGA,unmeasured
+Subsequent lines of therapy,Overall survival,unmeasured in both cohorts,unmeasured
+Nephrectomy / local therapy,Overall survival,unmeasured in TCGA,unmeasured
+"Age, sex",Overall survival,standard covariates,observational
+"Age, sex",Randomised arm (ave+axi vs sunitinib),age is the top CATE variable (importance 0.09),experimental

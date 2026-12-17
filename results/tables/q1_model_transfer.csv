@@ -1,0 +1,9 @@
+trained_on,applied_to,n_train,n_test,c_index
+TCGA OS,TCGA OS (5-fold CV),529,529,0.705
+TCGA OS,JAVELIN sunitinib PFS,529,372,0.6281
+TCGA OS,JAVELIN ave+axi PFS,529,354,0.5602
+JAVELIN sunitinib PFS,JAVELIN sunitinib (5-fold CV),372,372,0.6669
+JAVELIN sunitinib PFS,TCGA OS,372,529,0.6018
+JAVELIN sunitinib PFS,JAVELIN ave+axi PFS,372,354,0.5535
+JAVELIN sunitinib PFS,TCGA M1 subgroup OS,372,54,0.6124
+TCGA OS (all stages),TCGA M1 subgroup OS,529,54,0.6415

@@ -1,0 +1,11 @@
+field,value
+n_randomised,885.0
+n_ave_axi,441.0
+n_sunitinib,444.0
+n_PFS_events,422.0
+median_age,61.0
+pct_female,25.4
+n_PDL1_pos,560.0
+n_with_pathway_scores,726.0
+n_with_TMB,738.0
+n_with_CD8_IHC,820.0

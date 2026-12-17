@@ -1,0 +1,8 @@
+policy,pct_assigned_ave_axi,est_restricted_mean_PFS_months,se,n_concordant
+CATE > 0,99.7,11.591,0.367,354
+treat all with ave+axi,100.0,11.539,0.367,354
+PD-L1 positive,71.1,11.43,0.382,346
+angio24 <= median,50.0,11.295,0.37,349
+CATE above median,50.0,10.775,0.373,341
+immune26 > median,50.0,10.737,0.371,351
+treat none (all sunitinib),0.0,9.441,0.368,372

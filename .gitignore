@@ -54,6 +54,10 @@ coverage.xml
 .pytest_cache/
 cover/
 
+*.pkl
+data/tcga/
+data/javelin101/
+
 # Translations
 *.mo
 *.pot

@@ -1,0 +1,13 @@
+field,value
+n_patients,533.0
+n_deaths,175.0
+median_OS_followup_months,47.4
+n_stage_I,233.0
+n_stage_II,53.0
+n_stage_III,102.0
+n_stage_IV,56.0
+n_stage_missing,89.0
+n_M1,54.0
+n_normal_pairs,72.0
+median_age,61.0
+pct_female,35.3

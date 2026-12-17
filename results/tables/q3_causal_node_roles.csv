@@ -1,0 +1,54 @@
+feature,logHR_crude,p_adj,pct_attenuated_by_stage_grade,role,xplatform_reliability,portability_score,treatment_interaction_p,effect_modifier,prognostic_both_cohorts,eligible_as
+g_SAA1,0.4225275439391258,0.033388456340023034,53.99835700745395,independent of stage/grade (direct),0.9821,5.0,0.1400552299475969,False,True,direct prognostic node (Q1/Q3)
+Cell_cycle,0.41512098463588504,0.0949855784914001,57.11567321597192,weak/none,0.8636,5.0,0.0266540032585616,True,True,treatment effect modifier (Q2)
+g_IL6,0.3567137082088106,0.0009376767365846856,24.426151815104646,independent of stage/grade (direct),0.9691,5.0,0.2447005740197257,False,True,direct prognostic node (Q1/Q3)
+g_TOP2A,0.2615877172427771,0.3997037860010828,68.5787799468191,acts largely through stage/grade (mediator-side),0.9152,5.0,0.1045195728200622,False,True,mediator via stage (Q3)
+g_MKI67,0.24897014276841087,0.4934817816078859,73.89603271581491,acts largely through stage/grade (mediator-side),0.9113,5.0,0.0251673604567177,True,True,treatment effect modifier (Q2)
+g_ESM1,-0.2714327073135969,0.049887436054186496,29.894206186257264,independent of stage/grade (direct),0.9412,5.0,0.00363922812709,True,True,treatment effect modifier (Q2)
+g_FLT1,-0.3300376452781901,0.02130773239103334,33.60858262458872,independent of stage/grade (direct),0.9426,5.0,0.000240777671882,True,True,treatment effect modifier (Q2)
+g_EPAS1,-0.3467203307961872,0.048219069449273184,44.069717081262304,independent of stage/grade (direct),0.9396,5.0,0.1022964392775785,False,True,direct prognostic node (Q1/Q3)
+IMmotion_angio,-0.3519792004700683,0.019494767654862633,24.021369328639018,independent of stage/grade (direct),0.8568,5.0,0.0011956473763164,True,True,treatment effect modifier (Q2)
+g_KDR,-0.39193024171572016,0.006357170010956921,34.03332557618355,independent of stage/grade (direct),0.9617,5.0,0.0002635903182035,True,True,treatment effect modifier (Q2)
+JAVELIN_angio24,-0.47198951178881554,0.03275351681386526,41.567677804111284,independent of stage/grade (direct),0.9103,5.0,0.0006325427256307,True,True,treatment effect modifier (Q2)
+IMmotion_myeloid,0.5041977860833079,3.8124319914987143e-05,10.932047109125175,independent of stage/grade (direct),0.9451,4.0,0.9072516046495822,False,False,direct prognostic node (Q1/Q3)
+Treg,0.33587592081986917,0.6536164070160413,84.13094837421363,acts largely through stage/grade (mediator-side),0.9246,4.0,0.1324217444248368,False,False,mediator via stage (Q3)
+g_PLOD2,0.2860182472373145,0.276303890533531,63.524387845596976,acts largely through stage/grade (mediator-side),0.91,4.0,0.5277290150527304,False,False,mediator via stage (Q3)
+g_CTLA4,0.227000452443815,0.5058151722427999,73.07841391222325,acts largely through stage/grade (mediator-side),0.9561,4.0,0.1117240907616042,False,False,mediator via stage (Q3)
+EMT_stroma,0.2151377859430262,0.286942927998863,33.803698344460855,weak/none,0.8825,4.0,0.9898893996864756,False,False,not supported
+g_FOXP3,0.21479938884780067,0.8535109097663799,107.55204909500897,acts largely through stage/grade (mediator-side),0.9445,4.0,0.0598676278747501,False,False,mediator via stage (Q3)
+g_LAG3,0.19454890249223614,0.8859456189813908,106.60853496934921,acts largely through stage/grade (mediator-side),0.9533,4.0,0.0997742634529634,False,False,mediator via stage (Q3)
+g_IFNG,0.1897051394282143,0.9555129913106319,102.62657312381795,acts largely through stage/grade (mediator-side),0.9596,4.0,0.0691647079473006,False,False,mediator via stage (Q3)
+g_VIM,0.18038104505026772,0.5782506424842013,62.72451984555486,acts largely through stage/grade (mediator-side),0.8612,4.0,0.730188929403133,False,False,mediator via stage (Q3)
+g_PDCD1,0.12898944454710226,0.3247630564855102,172.72242900998955,acts largely through stage/grade (mediator-side),0.9618,4.0,0.0545615152391451,False,False,mediator via stage (Q3)
+g_NDUFA4L2,-0.16006703758048868,0.011150274782032583,-49.59553467290594,independent of stage/grade (direct),0.8771,4.0,0.016418403615394,True,False,treatment effect modifier (Q2)
+g_CDH1,-0.40382703975123524,0.006771264577612465,38.503321895246835,independent of stage/grade (direct),0.9284,4.0,0.0692927457760861,False,False,direct prognostic node (Q1/Q3)
+g_GZMB,0.16133564175729637,0.9356731925903642,95.19645959971974,acts largely through stage/grade (mediator-side),0.9174,3.0,0.1555963334921829,False,False,mediator via stage (Q3)
+Checkpoints,0.12189640412419903,0.2692405558665433,214.164498566428,acts largely through stage/grade (mediator-side),0.9299,3.0,0.0885026434906799,False,False,mediator via stage (Q3)
+g_CD8A,0.04679223472543218,0.10574676733005696,423.462580191275,acts largely through stage/grade (mediator-side),0.953,3.0,0.128942133742402,False,False,mediator via stage (Q3)
+IMmotion_Teff,0.020256059780932,0.15166769338894806,873.3980939191806,acts largely through stage/grade (mediator-side),0.9367,3.0,0.0586799729312815,False,False,mediator via stage (Q3)
+g_CSF1R,0.0186340470796083,0.5980708420135913,373.8046293973639,acts largely through stage/grade (mediator-side),0.908,3.0,0.5024702056952448,False,False,mediator via stage (Q3)
+Tcell_inflamed_GEP,0.01277986070000725,0.09124693395634696,1745.1077472628028,acts largely through stage/grade (mediator-side),0.8837,3.0,0.1228262183082579,False,False,mediator via stage (Q3)
+g_SLC2A1,0.006637046130323736,0.7382227384331828,-414.4330934798653,weak/none,0.9052,3.0,0.7608815918272194,False,False,not supported
+g_VEGFA,-0.03319585147860025,0.40146587163616854,378.7583767419691,acts largely through stage/grade (mediator-side),0.9338,3.0,0.0080421739933346,True,False,treatment effect modifier (Q2)
+g_CD163,-0.05826977201353511,0.6197878938669543,24.996690898664575,weak/none,0.9615,3.0,0.1002079856980633,False,False,not supported
+g_CD274,-0.06933783824169731,0.402471427704317,-4.010113225468159,weak/none,0.9091,3.0,0.0488261755730306,True,False,treatment effect modifier (Q2)
+g_PRF1,-0.06988414437317182,0.08461950835857457,-131.86114307413618,weak/none,0.9045,3.0,0.1626310277413097,False,False,not supported
+g_PBRM1,-0.13590455739754578,0.7725666864982147,80.67189800553784,acts largely through stage/grade (mediator-side),0.9042,3.0,0.943226772933152,False,False,mediator via stage (Q3)
+g_CA9,-0.17858099375417547,0.029632752892086212,-14.59591322480085,independent of stage/grade (direct),0.8987,3.0,0.1013370200464688,False,False,direct prognostic node (Q1/Q3)
+g_HAVCR2,-0.194332117388528,0.004026929507845536,-42.07983932781656,independent of stage/grade (direct),0.9506,3.0,0.8286432218753153,False,False,direct prognostic node (Q1/Q3)
+FAO_OXPHOS,-0.4716401533250878,0.0071152182306047865,33.13590400858977,independent of stage/grade (direct),0.5808,3.0,0.0299111337083527,True,False,treatment effect modifier (Q2)
+g_PTGS2,0.16330792249994885,0.01782639897505625,-20.082492121116967,independent of stage/grade (direct),0.9579,2.0,0.2731443509502789,False,False,direct prognostic node (Q1/Q3)
+g_TGFB1,0.13826446799100942,0.3443480114389621,28.45953772585583,weak/none,0.8127,2.0,0.3393147075833176,False,False,not supported
+g_HIF1A,0.06722060448775817,0.13472800907808793,-107.5408571814446,weak/none,0.8512,2.0,0.19904862853692,False,False,not supported
+g_LOX,0.048425125527063476,0.5489215228363218,212.9569666893793,acts largely through stage/grade (mediator-side),0.965,2.0,0.0460029994724558,True,False,treatment effect modifier (Q2)
+JAVELIN_immune26,0.013882832746781102,0.1166944176211113,1276.326039937518,acts largely through stage/grade (mediator-side),0.9249,2.0,0.1046031049799116,False,False,mediator via stage (Q3)
+g_CXCL9,-0.0005581278710343903,0.14415232746938852,-23701.563974533365,weak/none,0.9562,2.0,0.749364390145867,False,False,not supported
+IFNg_6,-0.008526682735847528,0.12883720700091508,-1896.1056405332943,weak/none,0.9353,2.0,0.4839488092821055,False,False,not supported
+g_SPP1,-0.010023672091096116,0.9105221788141883,204.1219856089052,acts largely through stage/grade (mediator-side),0.9266,2.0,0.7907763935838978,False,False,mediator via stage (Q3)
+TAM_M2,-0.024107713754325386,0.6291127388482953,-115.49748574469714,weak/none,0.9364,2.0,0.3740772634684467,False,False,not supported
+g_SETD2,-0.09458405440995778,0.8605368830941608,117.04558918855051,acts largely through stage/grade (mediator-side),0.8422,2.0,0.8657303555655775,False,False,mediator via stage (Q3)
+g_BAP1,-0.1393533674643766,0.9483000575129573,104.49041876134729,acts largely through stage/grade (mediator-side),0.5711,2.0,0.3031058882542009,False,False,mediator via stage (Q3)
+g_VHL,0.17145451909391307,0.0339769728495956,-24.180566931921543,independent of stage/grade (direct),0.8494,1.0,0.694294811729586,False,False,direct prognostic node (Q1/Q3)
+Hypoxia,-0.3323410045028502,0.05203216363511775,26.352442901367056,weak/none,0.7168,1.0,0.2498657843835365,False,False,not supported
+g_KDM5C,-0.04634765523472325,0.6556261831718796,-0.8766535537754638,weak/none,0.801,0.0,0.8940462678919844,False,False,not supported
+g_CXCL8,0.26532003946940014,0.015896024542806697,26.24814766761944,independent of stage/grade (direct),,,,False,,direct prognostic node (Q1/Q3)
