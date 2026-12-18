@@ -1,0 +1,14 @@
+metric,value
+gates_calibration_r_causal_forest,-0.7196366611819988
+blp_coef_causal_forest,-6.50500870541673
+blp_p_causal_forest,0.030875115578103466
+gates_calibration_r_xlearner,-0.9853558033314797
+blp_coef_xlearner,-2.7747782922926603
+blp_p_xlearner,3.0577097070043554e-05
+ate_rmst_os_months,1.9687140043414963
+learner_agreement_rho,0.5525022800364805
+observed_cate_sd_insample,0.16447988258233753
+null_mean,0.33570355577631183
+null_sd,0.1345248031596073
+perm_p,0.9512195121951219
+n_perm,40.0

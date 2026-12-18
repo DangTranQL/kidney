@@ -1,7 +1,7 @@
 metric,value
-gates_calibration_r_causal_forest,0.869709828558272
-blp_coef_causal_forest,1.204982151100558
-blp_p_causal_forest,0.0452372622753431
+gates_calibration_r_causal_forest,0.8697098285582721
+blp_coef_causal_forest,1.2049821511005556
+blp_p_causal_forest,0.04523726227534359
 gates_calibration_r_xlearner,0.9849708397774027
 blp_coef_xlearner,0.2988952499849908
 blp_p_xlearner,0.19871429583028566

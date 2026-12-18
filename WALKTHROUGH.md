@@ -16,33 +16,36 @@ This file is about the reasoning.*
 Seven notebooks, run in order.
 
 ```
-   RAW DOWNLOADS                BUILD                  ANALYSE              SYNTHESISE
- ┌─────────────────┐
- │ TCGA Xena       │──┐
- │ (RSEM, hg19)    │  │      ┌──────────────┐
- ├─────────────────┤  ├─────▶│ 00_build_    │──┐
- │ TCGA biolinks   │──┘      │    tcga      │  │
- │ (STAR, v36)     │         └──────────────┘  │     ┌──────────────┐   ┌───────────────┐
- ├─────────────────┤                           ├────▶│ 02_          │──▶│ 03_q1_cross_  │
- │ JAVELIN 101     │         ┌──────────────┐  │     │  signatures  │   │   cohort      │  Q1
- │ (.xlsb, 21 tabs)│────────▶│ 01_build_    │──┘     └──────────────┘   ├───────────────┤
- └─────────────────┘         │    javelin   │               │          │ 04_q2_hte     │  Q2
-                             └──────────────┘               │          ├───────────────┤
-                                                            └─────────▶│ 05_q3_        │  Q3
-                                                                       │  progression  │
-                                                                       └───────┬───────┘
-                                                                               ▼
-                                                                       ┌───────────────┐
-                                                                       │ 06_causal_dag │
-                                                                       └───────────────┘
+   RAW DOWNLOADS                BUILD                 ANALYSE             SYNTHESISE
+ ┌─────────────────┐        ┌──────────────┐
+ │ TCGA biolinks   │───────▶│ 00_build_    │──┐
+ │ (STAR, v36)     │        │    tcga      │  │
+ ├─────────────────┤        └──────────────┘  │   ┌──────────────┐   ┌───────────────┐
+ │ JAVELIN 101     │        ┌──────────────┐  ├──▶│ 02_          │──▶│ 03_q1_cross_  │ Q1
+ │ (.xlsb, 21 tabs)│───────▶│ 01_build_    │──┤   │  signatures  │   │   cohort      │
+ ├─────────────────┤        │    javelin   │  │   └──────────────┘   ├───────────────┤
+ │ CheckMate       │        └──────────────┘  │          │          │ 04_q2_hte     │ Q2a
+ │ (.xlsx, S1-S4)  │        ┌──────────────┐  │          │          ├───────────────┤
+ └─────────────────┘───────▶│ 01b_build_   │──┘          │          │ 04b_q2_       │ Q2b
+                            │   checkmate  │             │          │   checkmate   │
+                            └──────────────┘             │          ├───────────────┤
+                                                         └─────────▶│ 05_q3_        │ Q3
+                                                                    │  progression  │
+                                                                    └───────┬───────┘
+                                                                            ▼
+                                                                    ┌───────────────┐
+                                                                    │ 06_causal_dag │
+                                                                    └───────────────┘
       data/derived/*.pkl,*.csv  ──────────────▶  results/tables/*.csv + results/figures/*.png
 ```
 
-**`00`–`02` are the build.** They turn three messy downloads into two clean tables that
-describe the same 52 biological features in both cohorts. Nothing is answered here; this
-stage exists purely to make the two cohorts comparable.
+**`00`–`02` are the build.** They turn three messy downloads into three clean tables that
+describe the same 53 biological features in every cohort. Nothing is answered here; this
+stage exists purely to make the cohorts comparable.
 
-**`03`–`05` are your three questions**, one notebook each.
+**`03`–`05` are your three questions.** Q2 has two notebooks because there are two randomised
+trials: `04` runs it on JAVELIN, `04b` replicates it on CheckMate and tests whether the JAVELIN
+model transfers. That replication turns out to be the most informative result in the project.
 
 **`06` is the summary**: the causal graph that the three answers jointly support.
 
@@ -54,15 +57,15 @@ before it have run once.
 
 ## 2. What you actually have, and what it forces
 
-| | TCGA-KIRC | JAVELIN Renal 101 |
-|---|---|---|
-| n | 533 tumours + 72 matched normals | 885 randomised (726 with RNA-seq) |
-| Design | observational | **randomised** phase III trial |
-| Patients | mostly stage I–III, surgically removed | all 1st-line metastatic |
-| Endpoint | overall survival (175 deaths) | progression-free survival (422 events) |
-| Treatment | **not recorded at all** | avelumab+axitinib vs sunitinib |
-| Normal tissue | yes, 72 matched pairs | none |
-| Assay | processed **twice**, two pipelines | one pipeline |
+| | TCGA-KIRC | JAVELIN Renal 101 | CheckMate 009/010/025 |
+|---|---|---|---|
+| n | 533 tumours + 72 normals | 885 randomised (726 RNA-seq) | 1006 (311 RNA-seq, 250 randomised) |
+| Design | observational | **randomised** phase III | **randomised** phase III (CM-025) |
+| Patients | mostly stage I–III, resected | 1st-line metastatic | **2nd+ line, refractory** |
+| Endpoint | overall survival (175 deaths) | PFS (422 events) | **PFS *and* OS** |
+| Treatment | **not recorded at all** | avelumab+axitinib vs sunitinib | **nivolumab vs everolimus** |
+| Normal tissue | yes, 72 matched pairs | none | none |
+| Risk score | no | no | **IMDC and MSKCC** |
 
 These rows are not trivia — each one closes off or opens up an entire class of analysis.
 
@@ -75,37 +78,48 @@ Randomisation means the two arms are comparable *by construction*, so a differen
 is caused by the treatment. You need no assumptions about confounding — you simply have the
 answer. Nowhere else in this project is that true.
 
-**JAVELIN has no normal tissue and no stage range.** Everyone is already metastatic. So you
-cannot watch disease advance in JAVELIN. "What changes as cancer progresses" can only be asked
+**Neither trial has normal tissue or a stage range.** Everyone is already metastatic. So you
+cannot watch disease advance in them. "What changes as cancer progresses" can only be asked
 where there is healthy tissue to compare against and a spread of stages — i.e. TCGA.
 
-**TCGA was processed twice.** The same 533 tumours went through two independent pipelines
-(UCSC Xena RSEM/hg19, and GDC STAR/GENCODE v36). This is an accident of how you downloaded the
-data, and it's a gift: it lets you measure how much of any "signal" is really just the software.
-Normally you cannot separate biology from processing. Here you can.
+**The two trials differ on every axis, which is the point.** JAVELIN is 1st-line with a
+VEGFR-TKI on both arms; CheckMate is refractory with PD-1 monotherapy against an mTOR inhibitor.
+Having two randomised trials that are *not* replicates lets you ask something a single trial
+cannot: is a benefit model capturing biology, or capturing the particular drug pair it was
+fitted on? (Answer, from `04b`: the latter.)
+
+> **A removed cohort.** This project also held the legacy UCSC Xena TCGA matrix (RSEM/hg19,
+> pre-GDC). It was never a source of expression values — only a *measurement replicate*, the
+> same 533 tumours processed by different software, used to score how much of a signal is really
+> just the aligner. It was dropped on 2026-12-18 as outdated. That filter turned out to be
+> non-binding, and dropping it fixed a bug: the legacy annotation's deprecated symbol `IL8` was
+> keeping `CXCL8` out of the whole analysis. Details in [REPORT.md](REPORT.md#what-dropping-xena-changed);
+> archived outputs in [results/_legacy_xena/](results/_legacy_xena/).
 
 So the three questions map onto the data with no choice involved:
 
 | Your question | Where it can be answered | Why |
 |---|---|---|
 | Q1 — which features predict across cohorts? | both | it *is* the cross-cohort question |
-| Q2 — who benefits from which therapy? | **JAVELIN only** | it's the only cohort with treatment, and it's randomised |
-| Q3 — what drives progression? | **TCGA only** (checked in JAVELIN) | it's the only cohort with normal tissue and a stage range |
+| Q2 — who benefits from which therapy? | **the two trials only** | they are the only cohorts with treatment, and both are randomised |
+| Q3 — what drives progression? | **TCGA only** (checked in both trials) | it's the only cohort with normal tissue and a stage range |
 
-And one hard rule falls out: **the two cohorts can never be pooled.** TCGA patients are mostly
-early-stage and untreated; JAVELIN patients are all metastatic and treated. Any absolute number
-(a risk, a survival time) means something different in each. So every cross-cohort claim in this
-project is about **direction and rank**, never magnitude.
+And one hard rule falls out: **these cohorts can never be pooled.** TCGA patients are mostly
+early-stage and untreated; JAVELIN patients are all 1st-line metastatic; CheckMate patients have
+already failed prior therapy. Any absolute number (a risk, a survival time) means something
+different in each. So every cross-cohort claim in this project is about **direction and rank**,
+never magnitude.
 
 ---
 
-## 3. The five mistakes this pipeline is built to avoid
+## 3. The six mistakes this pipeline is built to avoid
 
 Most of the code that looks like overhead is a defence against one of these. If you understand
-these five, the design stops looking fussy.
+these, the design stops looking fussy.
 
-1. **Mistaking a software artefact for biology.** → the cross-pipeline reliability check (`00`),
-   used as a filter in `03` and `05`.
+1. **Mistaking a software artefact for biology.** → gene-symbol collapsing and the
+   protein-coding/expression filters (`00`); previously also a cross-pipeline reliability check,
+   now retired with Xena.
 2. **Mistaking "correlates with survival" for "causes".** → the mediation split and the
    evidence ladder (`05`), and the DAG (`06`).
 3. **Mistaking prognosis for prediction.** A marker telling you a patient does badly is *not* a
@@ -115,7 +129,9 @@ these five, the design stops looking fussy.
    output a spread of predictions. → cross-fitting everywhere, plus the five-test validation
    battery in `04`.
 5. **Mistaking batch effects for a shared signal.** → the z-score-within-cohort recipe (`02`),
-   which is the thing that makes the two cohorts comparable at all.
+   which is the thing that makes the cohorts comparable at all.
+6. **Mistaking a result from one trial for a general law.** → `04b`, which re-runs the entire
+   Q2 analysis on a second randomised trial and reports the failure rather than burying it.
 
 ---
 
@@ -133,16 +149,16 @@ these five, the design stops looking fussy.
 
 # Part II — The build (`00`–`02`)
 
-Goal of this whole stage: end up with two tables, one per cohort, with the **same 52 columns**,
-where column *k* means the same biological thing in both. Nothing is concluded here.
+Goal of this whole stage: end up with three tables, one per cohort, with the **same 53 feature
+columns**, where column *k* means the same biological thing in all of them. Nothing is concluded
+here.
 
 ---
 
-## `00_build_tcga.ipynb` — two pipelines, one patient table
+## `00_build_tcga.ipynb` — one clean patient table
 
 *~4 min* · in: `TCGA_KIRC_TPM.csv`, `TCGA_KIRC_samples_clinical.csv`, `HiSeqV2.gz` + probemap
-· out: `tcga_expr_log2tpm_tumor.pkl`, `_normal.pkl`, `tcga_expr_xena_tumor.pkl`,
-`tcga_clinical.csv`, `tcga_platform_concordance.csv`
+· out: `tcga_expr_log2tpm_tumor.pkl`, `_normal.pkl`, `tcga_clinical.csv`
 
 ### Step 1 — Construct the survival endpoint
 
@@ -182,33 +198,9 @@ fewer than 10% of tumours.
 **Without it.** `expr.loc["KDR"]` silently returns a DataFrame instead of a Series (duplicate
 symbols), and downstream code either crashes or — worse — quietly averages the wrong things.
 
-### Step 3 — Load the second pipeline
-
-**What.** Load Xena's HiSeqV2 matrix and map its probes to gene symbols using the probemap file.
-
-**Why.** This is the entire reason both TCGA folders are in the project. The same 533 tumours,
-processed by different software, gives you a direct measurement of pipeline-induced noise.
-
-### Step 4 — Measure agreement between the pipelines
-
-**What.** For each gene, the Spearman correlation between its Xena values and its GDC values
-**across the same 533 tumours**. Vectorised by ranking once and correlating row-wise.
-
-**Why Spearman, not Pearson.** The two pipelines report different units (RSEM log2 vs TPM), so
-the absolute numbers are not expected to match. What *should* match is the ordering of patients.
-Spearman tests exactly that and nothing else.
-
-**Why vectorise.** 20,000 separate `scipy.stats.spearmanr` calls take minutes; ranking once and
-correlating as a matrix takes seconds.
-
-![cross-pipeline concordance](results/figures/qc_platform_concordance.png)
-
-**What this bought you.** Left panel: median agreement is ρ = 0.83, but **42% of genes fall
-below 0.80**. Right panel tells you *which* genes — the low-variance ones. From here on,
-`reliability_xplatform` is a column you can filter on. The principle it encodes:
-
-> **A feature whose value changes when you swap aligners cannot be a stable causal node.**
-> It doesn't matter how significant it looks.
+That is the whole notebook: a clean patient table and a clean expression matrix. It used to
+have two further steps — loading the legacy Xena pipeline and measuring per-gene agreement
+between the two — which are now retired (see the note in Part I §2).
 
 ---
 
@@ -275,12 +267,81 @@ like an oversight.
 
 ---
 
-## `02_signatures.ipynb` — making the two cohorts speak the same language
+## `01b_build_checkmate.ipynb` — the second trial
+
+*~2 min* · in: Braun 2020 Tables S1–S4 (converted to CSV by `src/xlsx2csv.py`)
+· out: `checkmate_patients.csv`, `checkmate_expr.pkl`, `checkmate_ssgsea.pkl`,
+`checkmate_km_sanity_check.csv`
+
+### Why this cohort and not another
+
+Almost every RCC trial transcriptome is controlled-access (see [DATASETS.md](DATASETS.md)).
+Braun et al. published theirs as open supplementary files, and — more importantly — it is **not
+a replicate of JAVELIN**. Different experimental drug, different control drug, different line of
+therapy, different primary endpoint. That is what makes it a test rather than a repetition.
+
+### Step 1 — Convert the workbook once
+
+Table S4 is a 111 MB `.xlsx` with four sheets (expression, ssGSEA, CIBERSORTx, ERV).
+`src/xlsx2csv.py` converts it once to `data/checkmate/csv/`; re-reading the workbook on every
+run would cost minutes. Same pattern as JAVELIN's `.xlsb`.
+
+### Step 2 — Encode the arm and the event flag
+
+**The trap.** JAVELIN follows CDISC, where `CNSR == 0` is the event. **CheckMate's table is
+inverted — here `CNSR == 1` is the event.**
+
+**Why it matters.** Read it the JAVELIN way and CheckMate reports 123 OS events instead of 283;
+median OS becomes 57 months in both arms and the trial's result disappears. Nothing errors.
+
+**How it was caught — not by inspection, by the sanity check.** Which is the whole argument for
+having one.
+
+### Step 3 — Prove the wiring, again
+
+Reproduce the published CM-025 result before trusting anything:
+
+| endpoint | reproduced here | published |
+|---|---|---|
+| OS | nivolumab **25.99** vs everolimus **19.68** mo, p = 4×10⁻⁴ | 25.0 vs 19.6, HR 0.73 |
+| PFS | 3.94 vs 4.60 mo | 4.6 vs 4.4, not significant |
+
+The cell `assert`s the OS medians land in the published range, so the notebook fails loudly if
+the convention is ever changed back.
+
+**Read the PFS row carefully — it determines the design of `04b`.** Nivolumab did **not** improve
+PFS in this trial; the benefit is in OS. So Q2 on CheckMate must use OS. Running it on PFS would
+be measuring a contrast the trial itself says isn't there.
+
+### Step 4 — What's actually in Table S1
+
+More than the caption suggests: 1006 patients × 121 fields, including **IMDC and MSKCC risk
+scores, sarcomatoid status and prior-therapy count** — the exact covariates whose absence was a
+named limitation of the JAVELIN analysis — plus TMB, tumour purity, ploidy, CD8
+immunofluorescence, driver mutation status for 454 patients, GISTIC peaks for 417, and the
+authors' own signature scores (used as a check in `02`).
+
+> **A linkage detail worth knowing.** `RNA_ID` holds **four different ID conventions**
+> (`G138701_RCCBMS-…`, `EA595454`, `RCC_93_T_SCR`, `P66425-…`) because the three trials were
+> sequenced in different batches. All four S4 sheets key on exactly those strings, so the join
+> is exact: 311/311 on every sheet. (Compare JAVELIN's sheet S20, which looked joinable and
+> wasn't — the check is the same, the answer differs.)
+
+### Step 5 — The expression scale
+
+Values run 0.3–68 with per-sample mean ≈26 and sd ≈5.1 — quantile-normalised log-scale, not
+log2 TPM. **This does not matter**, because `02` z-scores every gene within its own cohort, so
+only the within-cohort ranking survives. That is exactly the property the z-score recipe was
+chosen for, and CheckMate is where it earns its keep.
+
+---
+
+## `02_signatures.ipynb` — making all three cohorts speak the same language
 
 *~1 min* · in: the three expression matrices · out: `tcga_features.csv`,
 `javelin_features.csv`, three QC tables
 
-**This notebook is the hinge of the whole project.** Everything after it works off its two
+**This notebook is the hinge of the whole project.** Everything after it works off its three
 output tables.
 
 ### The problem it solves
@@ -301,20 +362,19 @@ def sig_score(expr_z, genes, min_genes=3):
 ```
 
 **Why z-score within cohort.** Centring each gene on *its own cohort's* mean deletes the batch
-effect by construction. A patient's score stops being "40 units of KDR" and becomes "1.2 SD above
+effect by construction. It is also what lets a cohort on a completely different scale (CheckMate's
+quantile-normalised values) sit in the same table as two log2-TPM cohorts. A patient's score stops being "40 units of KDR" and becomes "1.2 SD above
 the KDR level typical in my cohort" — and *that* is comparable, because it's measured against a
 local yardstick.
 
 > Concretely: suppose KDR averages 40 in TCGA and 400 in JAVELIN, purely because of platform.
-> Raw values say every JAVELIN patient is angiogenesis-high. After z-scoring, both cohorts
-> centre on 0, and what survives is the *within-cohort ranking* — which is the real biology.
+> Raw values say every JAVELIN patient is angiogenesis-high. After z-scoring, every cohort
+> centres on 0, and what survives is the *within-cohort ranking* — which is the real biology.
 
 **Why average over a gene set instead of using single genes.** Four reasons, all of which matter
 later:
 
-1. **Noise.** Any one gene's measurement is noisy; averaging 26 of them cancels much of it. You
-   can see this directly in the numbers — median reliability is 0.83 per gene but **0.93 per
-   signature**.
+1. **Noise.** Any one gene's measurement is noisy; averaging 26 of them cancels much of it.
 2. **Multiple testing.** 52 features instead of 20,000 genes is a vastly less punishing
    correction.
 3. **Transfer.** Pathways survive the trip between cohorts far better than genes do (ρ = 0.72 vs
@@ -326,7 +386,7 @@ later:
 the score isn't measuring that signature any more; better to return nothing than something
 mislabelled.
 
-**The feature list.** 14 signatures + 39 single genes (prefixed `g_`) = **52 features**. The two
+**The feature list.** 14 signatures + 39 single genes (prefixed `g_`) = **53 features**. The two
 JAVELIN signatures are copied verbatim from the trial's own supplementary tables; the rest are
 the canonical RCC/immuno-oncology sets (IMmotion, T-cell-inflamed GEP, hypoxia, FAO/OXPHOS…).
 All of it is defined in `src/common.py` → [harmonised_features.csv](data/derived/harmonised_features.csv).
@@ -340,29 +400,56 @@ All of it is defined in `src/common.py` → [harmonised_features.csv](data/deriv
 *Why:* if only 2 of a 26-gene signature survived the filters, the score has the right name and
 the wrong meaning. You need to be able to see that.
 
-**2. Cross-platform reliability** — correlation of each *score* between the two TCGA pipelines.
-*Why:* this is the `00` check promoted from genes to features. Averaging rescues most genes
-(median 0.93), but hypoxia (0.72) and FAO/OXPHOS (0.58) stay fragile, and so do the chromatin
-drivers *BAP1* (0.57) and *KDM5C* (0.80). Those are warnings you want attached to the feature
-permanently.
-
-**3. Construct validity** — the subtle one.
+**2. Construct validity** — the subtle one.
 
 For feature *X*: compute its correlation with all 51 other features in TCGA; do the same in
-JAVELIN; then correlate those two **profiles**.
+each other cohort; then correlate those **profiles**, pairwise.
 
 *Why this works.* A feature's correlations with everything else are its fingerprint. If
-"hypoxia" really means hypoxia in both cohorts, it should keep roughly the same neighbours in
-both. If its fingerprint changes, the label is stable but the underlying thing is not.
+"hypoxia" really means hypoxia in every cohort, it should keep roughly the same neighbours in
+each. If its fingerprint changes, the label is stable but the underlying thing is not.
 
-*What it found.* Immune features score 0.92–0.96 — they are unambiguously the same construct in
-both settings. Hypoxia scores 0.36 and HIF1A 0.27 — these are measuring different things in
-early-stage resected tumours than in treated metastatic disease, whatever the column header says.
+*What it found.* Immune features score 0.93–0.96 — unambiguously the same construct everywhere.
+Hypoxia scores 0.35 and HIF1A 0.30 — measuring different things in early-stage resected tumours
+than in treated metastatic disease, whatever the column header says. **38 of 53 features are
+construct-stable across all three cohorts.**
+
+With a third cohort the pairwise agreements become interesting in themselves:
+
+| pair | mean ρ | median ρ |
+|---|---|---|
+| TCGA ↔ JAVELIN | 0.746 | 0.796 |
+| TCGA ↔ CheckMate | 0.698 | 0.758 |
+| **JAVELIN ↔ CheckMate** | **0.814** | **0.843** |
+
+The two metastatic cohorts resemble each other more than either resembles primary resected
+disease — despite differing in line of therapy, platform and fixation. **Primary-vs-metastatic is
+a bigger divide than trial-vs-trial**, which is a structural fact worth carrying into the model.
+
+**3. Does the recipe reproduce someone else's implementation?** — new, and the strongest check
+in the build.
+
+Braun et al. publish their own per-patient scores for five signatures I compute independently
+from the expression matrix (`Angio`, `Teff`, `Myeloid`, `Javelin`, `Merck18`). Same patients,
+same gene lists, different code.
+
+| their score | my feature | ρ |
+|---|---|---|
+| Angio | IMmotion_angio | **0.995** |
+| Teff | IMmotion_Teff | **0.990** |
+| Javelin | JAVELIN_immune26 | **0.994** |
+| Merck18 | Tcell_inflamed_GEP | **0.981** |
+| Myeloid | IMmotion_myeloid | **0.970** |
+
+*Why this matters.* Everything downstream depends on the scoring recipe being right. This is an
+external check of it, on a cohort it was never tuned on, against an implementation I had no
+part in. Median ρ = 0.990.
 
 ![signature correlation structure](results/figures/signature_correlation_structure.png)
 
-**Out:** `tcga_features.csv` (533 patients × clinical + 52 scores × both pipelines) and
-`javelin_features.csv` (885 patients × arm + PFS + trial biomarkers + the same 52).
+**Out:** `tcga_features.csv` (533 × clinical + 53 scores), `javelin_features.csv`
+(885 × arm + PFS + trial biomarkers + the same 53) and `checkmate_features.csv`
+(311 × arm + PFS + **OS** + IMDC risk + mutations + the same 53).
 
 ---
 
@@ -377,27 +464,39 @@ early-stage resected tumours than in treated metastatic disease, whatever the co
 
 ### The design idea
 
-"Does this feature predict across cohorts?" sounds like one question. It is four, and they fail
+"Does this feature predict across cohorts?" sounds like one question. It is three, and they fail
 for completely different reasons — which means they need completely different fixes.
 
 | Criterion | Test used | What failing it means | What you'd do about it |
 |---|---|---|---|
-| **Measurement** transfer | Xena vs GDC ρ ≥ 0.85 on the same tumours | the aligner changes the value | fix/standardise the assay |
-| **Construct** transfer | correlation-profile agreement ≥ 0.6 | the feature means something different in metastatic disease | redefine the feature |
-| **Effect direction** | sign(TCGA z) == sign(JAVELIN z) | the biology genuinely differs by context | this is a *finding*, not a bug |
-| **Effect significance** | p < 0.05 in both cohorts | it was probably never real | drop it |
+| **Construct** transfer | correlation-profile agreement ≥ 0.6, weakest of the three cohort pairs | the feature means something different in metastatic disease | redefine the feature |
+| **Effect direction** | sign agrees in TCGA, JAVELIN-sunitinib and CheckMate-everolimus | the biology genuinely differs by context | this is a *finding*, not a bug |
+| **Effect significance** | p < 0.05 in each cohort | it was probably never real | drop it |
+
+**Which arm from each trial, and why.** Prognosis is read from the **control** arm — sunitinib
+in JAVELIN, everolimus in CheckMate — because that is the closest thing to natural history under
+standard care. Using an experimental arm would confound prognosis with response to the new drug.
+CheckMate contributes **OS**, so TCGA-OS ↔ CheckMate-OS is the first endpoint-matched
+cross-cohort comparison in the project; the JAVELIN comparison is OS against PFS.
 
 **Why bother separating them.** If you only test "does it replicate", a failure tells you
-nothing actionable. Separating them tells you *which* of the four things went wrong, and
-therefore whether the feature is salvageable. Collapsing all four into one yes/no is, in
+nothing actionable. Separating them tells you *which* of the three things went wrong, and
+therefore whether the feature is salvageable. Collapsing them into one yes/no is, in
 practice, how irreproducible biomarkers get published.
 
 ```python
+# two-cohort version, kept so the earlier result stays comparable
 sc["portable"] = (sc.same_direction & sc.both_nominal
-                  & (sc.reliability_xplatform >= 0.85)
                   & (sc.construct_agreement >= 0.6))
-sc["portability_score"] = (...)   # 0-5: the four above, with each cohort's p counted separately
+
+# three-cohort version: direction x2 + significance x3 + construct stability
+sc["portable_3cohort"] = (sc.dir_tcga_jav & sc.dir_tcga_cm & sc.all3_nominal
+                          & (sc.construct_min3 >= 0.6))
+sc["portability_score_3"] = (...)   # 0-6
 ```
+
+Both are computed and both are reported. Silently redefining the old criterion would have made
+the new numbers look like a regression rather than a stricter test.
 
 ### Step 1 — Univariate Cox, one feature at a time
 
@@ -406,7 +505,7 @@ stage/grade/age/sex. In JAVELIN: **each arm separately**.
 
 **Why one at a time.** You want a property of the *feature*, comparable across cohorts. In a
 multivariable model, a coefficient depends on which other variables are in the model — and the
-two cohorts don't have the same covariates available, so the numbers would not be comparable.
+cohorts don't have the same covariates available, so the numbers would not be comparable.
 
 **Why also adjusted.** Crude vs adjusted answers "is this feature just a proxy for stage?" A
 feature whose effect vanishes once you control for stage is telling you about tumour burden, not
@@ -429,10 +528,40 @@ The *sign* and the *rank*, however, do transfer — so that's all the comparison
 
 ![portability scatter](results/figures/q1_portability.png)
 
-**How to read the second figure** (the one worth keeping): the x-axis is measurement transfer,
-the y-axis is construct transfer. Top-right = survives both = eligible to be a causal node.
-Bottom-left = stop using these. *BAP1*, hypoxia, HIF1A, TGFB1 and PBRM1 all land bottom-left —
-and note that several of them are popular RCC biomarkers.
+**How to read the figures.** `q1_effect_transfer.png` is now three panels, one per cohort pair.
+Compare their y-axis ranges: TCGA and JAVELIN both span roughly ±6, while the CheckMate axis
+only spans ±2. That visual compression *is* the main Q1 result — see below. In
+`q1_portability.png` the x-axis is construct transfer (weakest of the three cohort pairs) and
+the y-axis is the weaker of TCGA's and JAVELIN's effect evidence, so a feature must clear both
+dashed bars to qualify; red points also clear all three cohorts, orange only two. Top-right =
+qualifies; bottom-left = stop using these (HIF1A, hypoxia, TGFB1, PBRM1, *BAP1*, several of them
+popular RCC biomarkers). Watch *CDH1* at top-left: a strong effect in TCGA and JAVELIN, but its
+correlation profile does not transfer, so it is measuring something different in metastatic
+disease.
+
+### The result this notebook exists to produce
+
+Twelve features are portable across TCGA + JAVELIN. **Only one survives when CheckMate is added.**
+That looks like a disaster until you look at why:
+
+| cohort | setting | median \|prognostic z\| |
+|---|---|---|
+| TCGA | untreated, mostly stage I–III | 2.49 |
+| JAVELIN sunitinib | 1st-line metastatic | 1.45 |
+| CheckMate everolimus | 2nd+ line, refractory | 0.86 |
+
+**And it is not low power.** The notebook checks this explicitly: that arm has 108 OS events in
+130 patients, enough to detect HR 0.64 easily, and 7 of 8 key features have CheckMate confidence
+intervals that *exclude* the TCGA hazard ratio (heterogeneity p = 0.0006–0.03). The effects are
+genuinely smaller, not merely less certain.
+
+**Why.** CheckMate patients have already progressed on a VEGF-targeted agent, so the
+angiogenesis axis has been spent as a selection filter — everyone left is angio-refractory — and
+everolimus does not target VEGF anyway.
+
+> **Portability is conditional on disease context and prior therapy, not a property of a
+> feature.** This is the single most important thing the third cohort added, and it reframes Q1
+> from "which features are portable" to "portable *into what setting*".
 
 ### Step 3 — Model transfer
 
@@ -445,7 +574,7 @@ correlated genes together instead of arbitrarily picking one — and correlated 
 exactly what signatures are made of.
 
 **Why C-index.** It measures ranking ability ("of two patients, did the model correctly say which
-one fails first"), which is scale-free. Since the two cohorts have different endpoints and
+one fails first"), which is scale-free. Since the cohorts have different endpoints and
 follow-up, a scale-free metric is the only honest option.
 
 | trained on | applied to | C-index |
@@ -590,6 +719,103 @@ expected benefit size.
 
 ---
 
+## `04b_q2_checkmate.ipynb` — Q2 again, on a trial that shares nothing with the first
+
+*~8 min* · out: `q2cm_*.csv`, `checkmate_cate.csv`, `q2cm_summary.png`
+
+### Why this notebook exists
+
+`04` produced a benefit model that passed every validation test. The obvious next question is
+whether it means anything outside the trial it was fitted on. With a second randomised trial you
+can actually find out — and because CheckMate differs from JAVELIN on *every* axis, a failure
+here is interpretable rather than just disappointing.
+
+It reuses `04`'s machinery exactly: `km_rmst` and `pseudo_rmst` now live in `common.py` so both
+notebooks share one implementation, and the CATE learners, GATES, BLP, Qini and permutation null
+are the same code with the same seeds.
+
+### Two design choices that come from the trial, not from convenience
+
+**1. The outcome is OS, not PFS.** Nivolumab did not improve PFS in CM-025 — 3.94 vs 4.60 months
+as reproduced in `01b`, matching the published 4.6 vs 4.4. The benefit is entirely in OS. Running
+Q2 on PFS here would be modelling a contrast the trial says does not exist. (τ = 24 months, where
+58 and 53 patients per arm are still at risk.)
+
+**2. Only CM-025.** CheckMate 009 and 010 are single-arm nivolumab studies, so they contribute
+prognosis but no treatment contrast. n = 250 with RNA-seq.
+
+### Step 1 — Run the identical analysis
+
+ATE = **+1.97 months** of restricted mean OS. Then the same five-test battery as `04`.
+
+### Step 2 — Read the validation honestly
+
+| test | JAVELIN (`04`) | CheckMate (`04b`) |
+|---|---|---|
+| GATES calibration r, causal forest | **+0.87** | **−0.72** |
+| GATES calibration r, X-learner | +0.98 | **−0.99** |
+| BLP coefficient (1.0 = calibrated) | **+1.20** (p=0.045) | **−6.51** (p=0.031) |
+| learner agreement ρ | **0.90** | 0.55 |
+| permutation null | **p = 0.024** | **p = 0.951** |
+
+**The permutation test is the one to trust here.** The observed CATE spread (sd 0.164) is
+*below* the null from shuffling the arm label (0.336 ± 0.135). The forest is finding no splits
+worth making. Negative out-of-sample calibration on top of that is the classic signature of
+fitting noise.
+
+**Conclusion: no usable benefit heterogeneity is detectable in CheckMate 025 from this feature
+set.** The notebook writes that out rather than quietly reporting the in-sample spread, which
+would have looked like a result.
+
+### Step 3 — The transfer test
+
+Train the benefit model on JAVELIN, score CheckMate patients with it, and evaluate with the
+same GATES/BLP machinery:
+
+| metric | value | reading |
+|---|---|---|
+| transfer GATES calibration r | **+0.06** | no relationship |
+| transfer BLP coefficient | **−0.82** (p = 0.64) | no signal |
+| ρ with CheckMate's own CATE | **−0.12** | the two disagree |
+
+**This was predicted before it was run.** Q1 established that the angiogenesis and proliferation
+axes go flat in refractory disease; the JAVELIN CATE is driven by exactly those axes; therefore
+it should not transfer. It doesn't. A prediction that could have failed and didn't is worth more
+than the original positive result.
+
+### Step 4 — Why it fails, which is the useful part
+
+The effect-modification screens point in *opposite directions* in the two trials:
+
+| feature group | JAVELIN | CheckMate |
+|---|---|---|
+| angiogenesis (FLT1, angio24, VEGFA) | high ⇒ **less** benefit from adding IO | high ⇒ **more** benefit from IO |
+| proliferation (Cell cycle, MKI67) | high ⇒ more benefit | high ⇒ less benefit |
+
+There is a clean mechanistic reading. JAVELIN's comparator is a VEGFR-TKI, so angio-high patients
+already do well on the control arm and adding immunotherapy buys little. CheckMate's comparator
+is everolimus, which does not target VEGF, so angio-high patients have no good control option and
+the immunotherapy arm looks relatively better.
+
+> **The effect modifier is not "angiogenesis". It is "angiogenesis × whether the control arm
+> targets angiogenesis".** The interaction is with the *comparator*. A CATE model that does not
+> represent the comparator explicitly will encode it silently and fail to transfer — which is
+> exactly what happened.
+
+**Caveats the notebook states.** None of the CheckMate interactions survive FDR (best 0.21), so
+the direction flip is a coherent pattern, not an established fact. And n=250 is much smaller than
+JAVELIN's 726, so "no detectable heterogeneity" is not "no heterogeneity" — though the
+permutation result argues for absence of signal rather than mere lack of power.
+
+![Q2 CheckMate summary](results/figures/q2cm_summary.png)
+
+**How to read it.** Top-right: the OS curves separate cleanly — the trial's effect is real.
+Bottom-left: all three calibration lines slope *downward* where they should slope up along the
+dashed diagonal. Bottom-right: splitting by predicted benefit produces no meaningful separation
+in who benefits. This is what an honest negative looks like.
+
+---
+
 ## `05_q3_progression.ipynb` — Q3: which genes and pathways drive progression?
 
 *~18 min* · out: seven `q3_*.csv` tables
@@ -731,27 +957,41 @@ These two groups must be handled differently, and this cell is what tells them a
 
 ### Rung F — the external check
 
-**What.** Score the same pathways in TCGA and in JAVELIN's sunitinib arm, then correlate the two
-sets of Cox z-scores.
+**What.** Score the same pathways in TCGA and in **both** trials' control arms, then correlate
+the three sets of Cox z-scores. 60 gene sets are measurable in all three cohorts.
 
-**Why the sunitinib arm specifically.** It's the control arm — standard-of-care — so it's the
-closest thing to "natural history under treatment" available. Comparing against the ave+axi arm
-would confound progression biology with response to immunotherapy.
+**Why the control arms specifically.** Sunitinib in JAVELIN, everolimus in CheckMate — these are
+standard-of-care, the closest thing to "natural history under treatment" available. Comparing
+against an experimental arm would confound progression biology with response to the new drug.
 
 **Why it matters.** TCGA is one cohort processed one way; anything found only there could be a
-cohort artefact. Pathway-level agreement is **ρ = 0.72** — considerably better than the ρ = 0.69
-gene-level figure from Q1, which is the concrete argument for building your model on signature
-scores rather than raw genes.
+cohort artefact.
+
+| comparison | ρ | direction agreement |
+|---|---|---|
+| TCGA OS ↔ JAVELIN sunitinib PFS | **0.725** | 67% |
+| TCGA OS ↔ CheckMate everolimus OS | **0.354** (p = 0.006) | **70%** |
+| JAVELIN sunitinib ↔ CheckMate everolimus | 0.396 | — |
+
+**Read the two CheckMate rows together.** The correlation drops to 0.354 but direction agreement
+*rises* to 70% — the sign of the effect replicates better than its magnitude. That is precisely
+the attenuation pattern from Q1: in refractory disease the same pathways still point the right
+way, they just push much more weakly. The two-cohort analysis alone would have shown ρ = 0.72 and
+concluded the progression signal transfers cleanly.
+
+Pathway-level agreement still beats the ρ = 0.69 gene-level figure from Q1, which remains the
+concrete argument for building your model on signature scores rather than raw genes.
 
 ![Q3 summary](results/figures/q3_progression_summary.png)
 
 **How to read it.** Bottom-left is the mediation plot: above the dashed line = mediator, below =
-direct. Bottom-right is rung F — TCGA progression scores vs JAVELIN PFS, with cell cycle at one
-extreme and angiogenesis/metabolism at the other.
+direct. Bottom-right is rung F, now overlaying both trials against TCGA — the JAVELIN points
+(blue) spread along a steep line, the CheckMate points (orange) sit in a flatter, tighter cloud
+at the same signs. Cell cycle is at one extreme, angiogenesis/metabolism at the other.
 
 ### Rung G — turn it all into a specification
 
-**What.** Combine everything — crude effect, attenuation, reliability, portability score,
+**What.** Combine everything — crude effect, attenuation, portability score,
 treatment-interaction p — into one row per feature with an assigned eligible role.
 [q3_causal_node_roles.csv](results/tables/q3_causal_node_roles.csv):
 
@@ -788,11 +1028,14 @@ that:
 |---|---|---|
 | **experimental** | thick red | earned by randomisation — the only causally-identified arrows here |
 | **observational** | thin blue | association; direction assumed from biology |
-| **measurement** | green dotted | assay/pipeline → *measured* value, not a biological arrow |
 | **prior** | grey dashed | domain knowledge, untested in this project |
 | **unmeasured** | purple dashed | a variable you know matters and do **not** have |
 
-29 edges: 13 observational, 5 experimental, 4 measurement, 4 unmeasured, 3 prior.
+26 edges: 13 observational, 5 experimental, 4 prior, 4 unmeasured.
+
+> Until 2026-12-18 there was a fifth edge type, `measurement` (assay/pipeline → *measured*
+> value), carrying four edges backed by the Xena-vs-GDC comparison. With that cohort dropped the
+> evidence went with it, so the one surviving edge is now typed `prior` — asserted, not measured.
 
 ![causal DAG](results/figures/causal_dag.png)
 
@@ -803,9 +1046,10 @@ therapy. These are confounders you know exist and do not have. They are drawn de
 define the boundary of what any model built on this data can claim. Anything whose
 interpretation depends on them is an assumption, not a result.
 
-*"Measured expression" as a node separate from the biology.* That's the `00`/`02` measurement
-finding drawn into the graph: what you model is not the biological quantity, it's a pipeline's
-estimate of it — and the green dotted arrows are where measurement error enters.
+*"Measured expression" as a node separate from the biology.* What you model is never the
+biological quantity, only a pipeline's estimate of it. That node is where measurement error
+enters. It used to be backed by data; it is now an assumption, which is exactly the kind of
+thing a DAG exists to make visible.
 
 **Why also written as a CSV.** [causal_dag_edges.csv](results/tables/causal_dag_edges.csv) has
 `from, to, evidence, evidence_type`, so a causal model can consume the structure directly instead
@@ -821,10 +1065,12 @@ of someone re-typing it and quietly changing it.
 
 | file | what it is |
 |---|---|
-| `tcga_features.csv` | 533 patients × clinical + 52 scores (both pipelines) |
-| `javelin_features.csv` | 885 patients × arm, PFS, trial biomarkers + the same 52 scores |
+| `tcga_features.csv` | 533 patients × clinical + 53 signature scores |
+| `javelin_features.csv` | 885 patients × arm, PFS, trial biomarkers + the same 53 scores |
+| `checkmate_features.csv` | 311 patients × arm, PFS, **OS**, IMDC risk, mutations + the same 53 |
 | `javelin_cate.csv` | **per-patient predicted benefit**, in months of RMST |
-| `harmonised_features.csv` | the 52 feature names comparable across cohorts |
+| `checkmate_cate.csv` | the same for CM-025 — kept, but **does not pass validation** (see `04b`) |
+| `harmonised_features.csv` | the 53 feature names comparable across cohorts |
 | `*_expr_*.pkl` | full expression matrices (pickled for speed) |
 | `javelin_mutations.pkl` | 18,241 genes × 738 patients, 0/1 — **parsed but not yet used** |
 
@@ -832,9 +1078,10 @@ of someone re-typing it and quietly changing it.
 
 | prefix | contents |
 |---|---|
-| `tcga_*`, `javelin_*`, `signature_*` | cohort descriptions + the three QC layers |
-| `q1_*` | univariate Cox per cohort, portability scorecard, model transfer |
-| `q2_*` | interaction screen, subgroups, GATES, CATE drivers, policy value, validation |
+| `tcga_*`, `javelin_*`, `checkmate_*`, `signature_*` | cohort descriptions + the QC layers, incl. the published-score cross-check |
+| `q1_*` | univariate Cox per cohort and arm, portability scorecard (2- and 3-cohort), model transfer |
+| `q2_*` | JAVELIN: interaction screen, subgroups, GATES, CATE drivers, policy value, validation |
+| `q2cm_*` | CheckMate: the same battery, plus the JAVELIN→CheckMate transfer test |
 | `q3_*` | DE, progression contrasts, Cox screen, GSEA, mediation, external check, node roles |
 | `causal_dag_edges.csv` | the graph, machine-readable |
 
@@ -847,16 +1094,26 @@ of someone re-typing it and quietly changing it.
 
 The real deliverable isn't the p-values — it's a set of rules about what you may build:
 
-1. **Model the 52-feature signature layer, not raw genes.** 42% of genes fail measurement
-   transfer; pathways transfer better (0.72 vs 0.69) with 400× fewer multiple-testing penalties.
-2. **Filter by portability before modelling.** `portability_score == 5` is your candidate node
-   set. Everything in the bottom-left of `q1_portability.png` is excluded by rule, not by eye.
-3. **Keep mediators and direct effects apart.** `q3_causal_node_roles.csv` says which is which;
+1. **Model the 53-feature signature layer, not raw genes.** Pathways transfer across cohorts
+   better than genes (0.72 vs 0.69), with ~400× fewer multiple-testing penalties.
+2. **Put line of therapy and comparator class in the model as explicit nodes.** This is what the
+   third cohort forced. Feature effects attenuate monotonically with line (median |z| 2.49 → 1.45
+   → 0.86), and the Q2 effect modifier turned out to be the *comparator*, not the patient. A model
+   without these nodes encodes them implicitly and will not transfer.
+3. **Filter by portability before modelling — and say into which setting.** `portability_score == 4`
+   is the candidate set for 1st-line disease (12 features). For refractory disease the honest
+   candidate set is nearly empty (1 feature clears all three cohorts). Everything in the
+   bottom-left of `q1_portability.png` is excluded by rule, not by eye.
+4. **Keep mediators and direct effects apart.** `q3_causal_node_roles.csv` says which is which;
    adjusting for stage is required for one group and fatal for the other.
-4. **Estimate treatment effects only on JAVELIN**, only on pseudo-RMST, always cross-fitted, and
-   always with the five-test validation attached — that battery is reusable as-is.
-5. **Treat the DAG's unmeasured nodes as the edge of the claim.** No method recovers IMDC risk or
-   later lines of therapy from data that doesn't contain them.
+5. **Estimate treatment effects only within a trial**, only on pseudo-RMST, always cross-fitted,
+   and always with the five-test validation attached — that battery is reusable as-is, and `04b`
+   is the proof that it catches a negative.
+6. **Expect benefit models not to transfer between drug pairs, and test it rather than assume it.**
+   The JAVELIN→CheckMate transfer gave calibration r = +0.06. Budget for a transfer test on any new
+   trial before trusting a CATE model on it.
+7. **Treat the DAG's unmeasured nodes as the edge of the claim.** CheckMate supplies IMDC risk and
+   prior-therapy count for its own patients, but no method recovers them for TCGA or JAVELIN.
 
 ## Knobs
 
@@ -864,11 +1121,15 @@ The real deliverable isn't the p-values — it's a set of rules about what you m
 |---|---|
 | add a feature | `SIGNATURES` / `SINGLE_GENES` in `common.py`, re-run `02` → `05` |
 | see plots inline | drop `matplotlib.use("Agg")` from each notebook's imports cell |
-| change the RMST horizon | `TAU` in `04_q2_hte.ipynb` (currently 18 months) |
-| tighten/loosen portability | the four thresholds in the `sc["portable"]` expression in `03` |
-| make `04` faster | lower `n_estimators` in `make_cf`, and the `range(40)` permutation loop |
+| change the RMST horizon | `TAU` in `04` (18 months, PFS) or `04b` (24 months, OS) |
+| tighten/loosen portability | the thresholds in `sc["portable"]` / `sc["portable_3cohort"]` in `03` |
+| make `04`/`04b` faster | lower `n_estimators` in `make_cf`, and the `range(40)` permutation loop |
+| add a fourth cohort | build a `01c` that emits `<cohort>_features.csv`, then add it to `mats` and `PAIRS` in `02` |
 | use the mutation layer | `data/derived/javelin_mutations.pkl` — parsed, indexed, unused |
 
-Reproducibility: `00`, `01`, `02`, `05` and `06` are fully deterministic; the only two notebooks
-with randomness seed it explicitly (`rng` in `03`, `SEED = 11` in `04`). Every notebook is
-file-to-file, so re-running one from a clean kernel gives the same output.
+Reproducibility: `00`, `01`, `01b`, `02`, `05` and `06` are fully deterministic; the notebooks
+with randomness seed it explicitly (`rng` in `03`, `SEED = 11` in `04` and `04b`). Every notebook
+is file-to-file, so re-running one from a clean kernel gives the same output.
+
+Run order: `00` → `01` → `01b` → `02` → `03` → `04` → `04b` → `05` → `06`. `01`, `01b` and `00`
+are independent of each other; everything from `02` on depends on all three.

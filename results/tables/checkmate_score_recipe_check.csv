@@ -1,0 +1,6 @@
+their_score,my_feature,n,spearman
+Angio,IMmotion_angio,311,0.995
+Teff,IMmotion_Teff,311,0.99
+Myeloid,IMmotion_myeloid,311,0.97
+Javelin,JAVELIN_immune26,311,0.994
+Merck18,Tcell_inflamed_GEP,311,0.981

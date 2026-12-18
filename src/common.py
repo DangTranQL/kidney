@@ -9,9 +9,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-XENA = DATA / "tcga" / "xena"
 BIOLINKS = DATA / "tcga" / "biolinks"
 JAV = DATA / "javelin101" / "csv"
+CHECKMATE = DATA / "checkmate" / "csv"
 RESULTS = ROOT / "results"
 TABLES = RESULTS / "tables"
 FIGURES = RESULTS / "figures"
@@ -147,3 +147,45 @@ SINGLE_GENES = [
     "TOP2A", "VIM", "CDH1", "SAA1", "IL6", "CXCL8", "PTGS2", "CD163", "CSF1R",
     "NDUFA4L2", "PLOD2", "LOX", "SPP1", "TGFB1",
 ]
+
+
+# --------------------------------------------------------------------------
+# Survival helpers shared by the Q2 notebooks (JAVELIN and CheckMate).
+# --------------------------------------------------------------------------
+def km_rmst(t: np.ndarray, e: np.ndarray, tau: float) -> float:
+    """Restricted mean survival time from the Kaplan-Meier curve, truncated at tau."""
+    o = np.argsort(t)
+    t, e = np.asarray(t)[o], np.asarray(e)[o]
+    s, prev, area = 1.0, 0.0, 0.0
+    n = len(t)
+    i = 0
+    while i < n and t[i] < tau:
+        ti = t[i]
+        j, d_ev = i, 0
+        while j < n and t[j] == ti:
+            d_ev += int(e[j])
+            j += 1
+        at_risk = n - i
+        area += s * (ti - prev)
+        if d_ev:
+            s *= 1.0 - d_ev / at_risk
+        prev = ti
+        i = j
+    return area + s * (tau - prev)
+
+
+def pseudo_rmst(t: np.ndarray, e: np.ndarray, tau: float) -> np.ndarray:
+    """Jackknife pseudo-observations for RMST: n*theta - (n-1)*theta_(-i).
+
+    Gives every patient a value in months, censored or not, so a censored survival
+    outcome becomes an ordinary regression target for any CATE learner.
+    """
+    t, e = np.asarray(t, float), np.asarray(e, int)
+    n = len(t)
+    full = km_rmst(t, e, tau)
+    out = np.empty(n)
+    idx = np.arange(n)
+    for i in range(n):
+        m = idx != i
+        out[i] = n * full - (n - 1) * km_rmst(t[m], e[m], tau)
+    return out

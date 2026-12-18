@@ -1,6 +1,6 @@
 # Renal cell carcinoma: evidence base for a causal ML framework
 
-Analysis of TCGA-KIRC (two independent processing pipelines) and JAVELIN Renal 101,
+Analysis of TCGA-KIRC, JAVELIN Renal 101 and CheckMate 009/010/025,
 organised around three questions. For how the code itself works, see
 **[WALKTHROUGH.md](WALKTHROUGH.md)**. Every number below is reproduced by the notebooks in
 [src/](src/); tables are in [results/tables/](results/tables/) and figures in
@@ -11,56 +11,145 @@ organised around three questions. For how the code itself works, see
 | Cohort | n | Design | Endpoint | Treatment |
 |---|---|---|---|---|
 | TCGA-KIRC (GDC/STAR, TPM) | 533 primary tumours + 72 matched normals | observational, mostly localised, resected | OS (175 deaths, median follow-up 47 months) | **not recorded** |
-| TCGA-KIRC (Xena/RSEM, hg19) | same 533 tumours | same patients, different pipeline | — | — |
 | JAVELIN Renal 101 | 886 randomised (726 with RNA-seq) | **randomised phase III**, 1L metastatic | PFS (422 events) | avelumab+axitinib vs sunitinib |
+| CheckMate 009/010/025 | 1006 (311 with RNA-seq; 250 of them randomised) | **randomised phase III** (CM-025), 2L+ refractory | **PFS *and* OS** (191 OS events in the RNA subset) | nivolumab vs everolimus |
 
-The single most important structural fact: **treatment effects are identifiable only in
-JAVELIN** (randomisation), and **progression biology is observable only in TCGA**
-(normal tissue, stage range, long follow-up). The two cohorts are complementary, not
-interchangeable — TCGA patients are mostly stage I–III and untreated, JAVELIN patients
-are all metastatic and treated. Any cross-cohort claim must be about *direction and rank*,
-never about absolute risk.
+The structural facts that shape every design choice:
 
-Sanity check that the whole pipeline is wired correctly: re-deriving JAVELIN's primary
-result from the supplement gives median PFS **12.45 months (ave+axi) vs 8.38 (sunitinib),
-log-rank p = 5×10⁻⁶** — matching the published 13.8 vs 8.4 (the small gap is the biomarker
-subpopulation and data cut). See [javelin_km_sanity_check.csv](results/tables/javelin_km_sanity_check.csv).
+1. **Treatment effects are identifiable only in the two trials** (randomisation).
+   TCGA has no treatment column at all.
+2. **Progression biology is observable only in TCGA** — it is the only cohort with normal
+   tissue, a stage range and untreated natural history.
+3. **The two trials are not replicates of each other.** Every axis differs:
+
+| | JAVELIN 101 | CheckMate 025 |
+|---|---|---|
+| experimental arm | avelumab + axitinib (PD-L1 + VEGFR-TKI) | **nivolumab** (PD-1 monotherapy) |
+| control arm | sunitinib (VEGFR-TKI) | **everolimus** (mTOR inhibitor) |
+| line | 1st | 2nd+, refractory |
+| endpoint with the benefit | PFS | **OS** (nivolumab did *not* improve PFS) |
+
+That contrast is the point: it turns "does the benefit structure replicate?" into a real
+test rather than a repetition. No cross-cohort claim is ever about absolute risk — only
+about *direction and rank*.
+
+**Both pipelines are checked against their own published primary results before use:**
+
+| Cohort | Reproduced here | Published |
+|---|---|---|
+| JAVELIN 101 (PFS) | 12.45 vs 8.38 mo, p = 5×10⁻⁶ | 13.8 vs 8.4 mo |
+| CheckMate 025 (OS) | **25.99 vs 19.68 mo**, p = 4×10⁻⁴ | 25.0 vs 19.6 mo (HR 0.73) |
+| CheckMate 025 (PFS) | 3.94 vs 4.60 mo | 4.6 vs 4.4 mo (not significant) |
+
+These are smoke tests, not results. Each one caught something: the JAVELIN check pins the
+`CNSR == 0` event convention, and the CheckMate check revealed that **its convention is
+inverted** — there `CNSR == 1` is the event. Under the JAVELIN reading, CheckMate would have
+reported 123 OS events instead of 283 and the trial's result would have vanished.
+See [javelin_km_sanity_check.csv](results/tables/javelin_km_sanity_check.csv) and
+[checkmate_km_sanity_check.csv](results/tables/checkmate_km_sanity_check.csv).
+
+A third check, new with CheckMate: Braun et al. publish their own per-patient scores for five
+signatures I compute independently from the expression matrix. **My recipe reproduces theirs at
+ρ = 0.970–0.995 (median 0.990)** on the same 311 patients
+([checkmate_score_recipe_check.csv](results/tables/checkmate_score_recipe_check.csv)) — an
+external validation of the whole signature layer on a cohort it was never tuned on.
 
 ---
 
 ## Q1 — Which features predict across cohorts?
 
-Portability was decomposed into three things that fail independently, because treating them
+Portability was decomposed into things that fail independently, because treating them
 as one question is how non-reproducible biomarkers get built.
 
-**1. Measurement transfer.** The same 533 tumours were processed by two pipelines (UCSC Xena
-RSEM/hg19 vs GDC STAR/GENCODE v36). Median per-gene Spearman is 0.83, but **42% of genes fall
-below ρ = 0.80** — and the unreliable ones are systematically the low-variance genes
-([qc_platform_concordance.png](results/figures/qc_platform_concordance.png)). At the signature
-level, median reliability is 0.93, but hypoxia (0.72), FAO/OXPHOS (0.58) and the chromatin
-drivers *BAP1* (0.57), *KDM5C* (0.80), *SETD2* (0.84), *VHL* (0.85) are fragile. **A feature
-that changes under a change of aligner cannot be a stable causal node.**
+> **Note (2026-12-18).** The legacy UCSC Xena matrix (RSEM/hg19) was dropped from the pipeline:
+> it predates GDC harmonisation, and its only role here was as a measurement replicate. See
+> *What dropping Xena changed*, below — it cost nothing and fixed a silent bug.
 
-**2. Construct transfer.** Does a feature keep the same relationships to other features in a
-different cohort? The full feature–feature correlation structure transfers at ρ = 0.76. Immune
-features transfer almost perfectly (LAG3 0.96, Treg 0.96, IFNG 0.95, CD8A 0.94, JAVELIN-26 0.92);
-hypoxia (0.36), HIF1A (0.27), TGFB1 (0.35) and PBRM1 (0.39) do not.
+**1. Construct transfer.** Does a feature keep the same relationships to other features in a
+different cohort? Across all three cohorts the feature–feature correlation structure transfers at:
 
-**3. Effect transfer.** Prognostic z-scores in TCGA (OS) vs the JAVELIN sunitinib arm (PFS)
-correlate at **ρ = 0.69 (p = 1.6×10⁻⁸)**, with 75% sign agreement. **11 features pass all four
-criteria** (same direction, significant in both, reliable across pipelines, construct-stable):
+| pair | mean ρ | median ρ |
+|---|---|---|
+| TCGA ↔ JAVELIN | 0.746 | 0.796 |
+| TCGA ↔ CheckMate | 0.698 | 0.758 |
+| **JAVELIN ↔ CheckMate** | **0.814** | **0.843** |
+
+The ordering is itself a finding: **the two metastatic cohorts resemble each other more than
+either resembles primary resected disease**, even though they differ in line of therapy,
+platform and fixation. Primary-vs-metastatic is the bigger divide than trial-vs-trial.
+
+Immune features transfer almost perfectly (LAG3 0.96, Treg 0.95, IFNG 0.94, CD8A 0.93,
+CTLA4 0.93); HIF1A (0.30), hypoxia (0.35), TGFB1 (0.36) and PBRM1 (0.39) do not.
+**38 of 53 features are construct-stable across all three cohorts.**
+
+**2. Effect transfer.** Comparing prognostic z-scores between the control arms of each cohort
+([q1_effect_transfer.png](results/figures/q1_effect_transfer.png)):
+
+| pair | ρ | p |
+|---|---|---|
+| TCGA OS ↔ JAVELIN sunitinib PFS | **0.694** | 8.1×10⁻⁹ |
+| TCGA OS ↔ CheckMate everolimus OS | **0.414** | 0.002 |
+| JAVELIN sunitinib PFS ↔ CheckMate everolimus OS | 0.224 | 0.11 |
+
+**12 features pass all three criteria** on TCGA + JAVELIN (same direction, significant in both,
+construct-stable) — but only **one (SAA1) survives when CheckMate is added as a third test**.
+That is not a technicality, and the next section explains why it is the most important result
+in Q1.
 
 | portable, risk-increasing | portable, protective |
 |---|---|
-| Cell cycle (HR 1.59 / 1.57), TOP2A, MKI67, SAA1, IL6 | KDR (0.64 / 0.66), FLT1, EPAS1, ESM1, JAVELIN-angio24 (0.59 / 0.62), IMmotion-angio |
+| Cell cycle (HR 1.59 / 1.57), TOP2A, MKI67, SAA1, IL6, **CXCL8** (1.30 / 1.19) | KDR (0.64 / 0.66), FLT1, EPAS1, ESM1, JAVELIN-angio24 (0.59 / 0.62), IMmotion-angio |
 
-The informative failure: **the T-cell/checkpoint axis is prognostic in TCGA but flat in
-metastatic disease.** FOXP3 (HR 1.31, p<0.001 in TCGA) and CTLA4 (1.31) have HR ≈ 1.01 and 1.08
-in the JAVELIN sunitinib arm. These features measure beautifully and transfer as constructs —
-their *effect* is what is context-dependent. So **angiogenesis and proliferation are the
-portable prognostic axes; immune infiltration is not** (it becomes a *treatment* variable instead — see Q2).
+The informative failure in the two-cohort comparison: **the T-cell/checkpoint axis is prognostic
+in TCGA but flat in metastatic disease.** FOXP3 (HR 1.31, p<0.001 in TCGA) and CTLA4 (1.31) have
+HR ≈ 1.01 and 1.08 in the JAVELIN sunitinib arm. These features measure beautifully and transfer
+as constructs — their *effect* is what is context-dependent.
 
-**4. Model transfer** ([q1_model_transfer.csv](results/tables/q1_model_transfer.csv)):
+### The main Q1 result: prognosis decays with line of therapy
+
+Adding CheckMate turned a two-point comparison into a gradient, and the gradient is the finding.
+Median |prognostic z| across the 53 features:
+
+| cohort | setting | median \|z\| |
+|---|---|---|
+| TCGA | untreated, mostly stage I–III | **2.49** |
+| JAVELIN sunitinib arm | 1st-line metastatic | **1.45** |
+| CheckMate everolimus arm | 2nd+ line, refractory | **0.86** |
+
+In the CheckMate everolimus arm the strong TCGA/JAVELIN features are essentially inert:
+KDR HR 0.95, EPAS1 0.94, FLT1 0.90, JAVELIN-angio24 0.87, Cell cycle 1.00, MKI67 0.94,
+TOP2A 1.03 — all hugging 1.0.
+
+**This is not low power.** That arm has 108 OS events in 130 patients, which comfortably detects
+an HR of 0.64. Formally testing whether each CheckMate log-HR differs from its TCGA value,
+**7 of 8 key features have CheckMate confidence intervals that exclude the TCGA hazard ratio**:
+
+| feature | TCGA HR | CheckMate HR (95% CI) | p for difference |
+|---|---|---|---|
+| KDR | 0.644 | 0.952 [0.80, 1.14] | **0.0006** |
+| EPAS1 | 0.666 | 0.944 [0.78, 1.14] | **0.003** |
+| Cell cycle | 1.592 | 1.004 [0.77, 1.32] | **0.004** |
+| MKI67 | 1.319 | 0.944 [0.78, 1.14] | **0.007** |
+| JAVELIN-angio24 | 0.586 | 0.868 [0.66, 1.15] | **0.021** |
+| TOP2A | 1.361 | 1.027 [0.85, 1.24] | **0.026** |
+| FLT1 | 0.700 | 0.901 [0.74, 1.09] | **0.032** |
+| IMmotion-angio | 0.703 | 0.866 [0.68, 1.10] | 0.151 |
+
+**Interpretation.** CheckMate patients have already progressed on a VEGF-targeted agent, so the
+angiogenesis axis has been consumed as a selection filter — everyone still in the trial is
+angio-refractory — and everolimus does not target VEGF anyway. Proliferation flattens too, which
+is consistent with a compressed prognostic range in heavily pre-treated disease.
+
+So the honest statement of Q1 is not "these 12 features are portable". It is:
+
+> **Portability is conditional on disease context and prior therapy, not an intrinsic property of
+> a feature.** A biomarker validated in untreated or 1st-line disease should be assumed *not* to
+> hold in the refractory setting until shown otherwise.
+
+**Angiogenesis and proliferation remain the portable prognostic axes for untreated and 1st-line
+disease** — which is where they are used — but they are the wrong axes for refractory disease.
+
+**3. Model transfer** ([q1_model_transfer.csv](results/tables/q1_model_transfer.csv)):
 
 | trained on | applied to | C-index |
 |---|---|---|
@@ -79,8 +168,11 @@ of effect modification, and it is the bridge into Q2.
 
 ## Q2 — Which patients benefit most from which therapy?
 
-This is the one identified causal question in the project: JAVELIN is randomised 1:1, so
+This is the identified causal question in the project: both trials are randomised, so
 exchangeability holds by design and only censoring and overfitting need handling.
+**With two independent randomised trials, Q2 now has a replication arm.**
+
+### Q2a — JAVELIN 101 (avelumab+axitinib vs sunitinib, PFS)
 
 **Design.** Outcome = jackknife pseudo-observations of restricted mean PFS to 18 months,
 computed within arm. (A 12-month landmark with IPCW was tried first and discarded: it throws
@@ -129,6 +221,73 @@ de-escalation and trial enrichment, not in choosing between arms.
 
 ---
 
+### Q2b — CheckMate 025 (nivolumab vs everolimus, OS): the replication fails
+
+Same machinery, re-run on the second trial: jackknife pseudo-RMST, cross-fitted causal forest
+and X-learner, and the same five-test validation battery
+([q2cm_summary.png](results/figures/q2cm_summary.png)).
+
+Two design choices come from the trial, not from convenience. **The outcome is OS, not PFS** —
+nivolumab did not improve PFS in CM-025 (3.94 vs 4.60 months reproduced here), so running this on
+PFS would measure the wrong thing. And **only CM-025 is used** (n=250 with RNA-seq): CM-009 and
+CM-010 are single-arm, so they carry no contrast. ATE = **+1.97 months** of restricted mean OS.
+
+**The CATE model does not survive its own validation:**
+
+| test | JAVELIN (Q2a) | CheckMate (Q2b) |
+|---|---|---|
+| GATES calibration r, causal forest | **+0.87** | **−0.72** |
+| GATES calibration r, X-learner | +0.98 | **−0.99** |
+| BLP coefficient (1.0 = calibrated) | **+1.20** (p=0.045) | **−6.51** (p=0.031) |
+| learner agreement ρ | **0.90** | 0.55 |
+| permutation null for *any* heterogeneity | **p = 0.024** | **p = 0.951** |
+
+The permutation test is the decisive one. The observed CATE spread (sd 0.164) is *below* the
+null obtained by shuffling the arm label (0.336 ± 0.135) — the forest finds no splits worth
+making. Combined with negative out-of-sample calibration, the signature of fitting noise, the
+conclusion is: **no usable benefit heterogeneity is detectable in CheckMate 025 from this
+feature set.**
+
+**And the JAVELIN model does not transfer** ([q2cm_javelin_transfer.csv](results/tables/q2cm_javelin_transfer.csv)).
+Training the benefit model on JAVELIN and scoring CheckMate patients with it:
+
+| metric | value | reading |
+|---|---|---|
+| transfer GATES calibration r | **+0.06** | no relationship |
+| transfer BLP coefficient | **−0.82** (p = 0.64) | no signal (1.0 would be perfect) |
+| ρ with CheckMate's own CATE | **−0.12** | the two disagree |
+
+**This was a prediction, not a post-hoc observation.** Q1 showed that the angiogenesis and
+proliferation axes go flat in refractory disease. The JAVELIN CATE is driven by exactly those
+axes. So the JAVELIN benefit model *should* fail here — and it does.
+
+### Why it fails: the effect modifier is the comparator, not the patient
+
+The effect-modification screen points the *opposite way* in the two trials
+([q2cm_interaction_screen.csv](results/tables/q2cm_interaction_screen.csv)):
+
+| feature | JAVELIN interaction | CheckMate interaction |
+|---|---|---|
+| angiogenesis (FLT1, angio24, VEGFA) | HR > 1 — high angio ⇒ **less** benefit from adding IO | HR < 1 — high angio ⇒ **more** benefit from IO |
+| proliferation (Cell cycle, MKI67) | HR < 1 — high proliferation ⇒ more benefit | HR > 1 — high proliferation ⇒ less benefit |
+
+There is a clean mechanistic reading. In JAVELIN the comparator is a VEGFR-TKI, so angio-high
+patients already do well on the control arm and the incremental benefit of adding immunotherapy
+is small. In CheckMate the comparator is everolimus, which does not target VEGF, so angio-high
+patients have no effective control option and the immunotherapy arm looks relatively better.
+
+> **The modifier is not "angiogenesis". It is "angiogenesis × whether the control arm targets
+> angiogenesis".** The interaction is with the comparator, and a CATE model that does not
+> represent the comparator explicitly will silently encode it and fail to transfer.
+
+Honest caveats: none of the CheckMate interactions survive FDR correction (best FDR 0.21), so
+the *direction flip* is a mechanistically coherent pattern rather than an established fact. And
+n=250 with 191 OS events is much smaller than JAVELIN's 726 — "no detectable heterogeneity" is
+not "no heterogeneity". But the permutation result argues this is absence of signal rather than
+mere lack of power.
+
+---
+
 ## Q3 — Which genes and pathways drive progression?
 
 Built as a ladder so the causal strength of each rung is explicit.
@@ -164,10 +323,25 @@ Proliferation and immune infiltration act on survival largely *through* stage an
 angiogenesis and myeloid inflammation act largely *independently of* them. This is exactly the
 mediator/confounder decision that determines whether a causal estimate is biased.
 
-**F. External check.** Pathway-level effects transfer: TCGA OS z vs JAVELIN sunitinib PFS z
-**ρ = 0.725 (p = 6×10⁻¹¹)**, and TCGA stage-IV-vs-I t vs JAVELIN PFS z ρ = 0.676. Cell cycle,
-angiogenesis and organic-acid metabolism agree in both cohorts and in both the progression and
-the survival framing.
+**F. External check, now against both treated cohorts**
+([q3_tcga_to_treated_pathways.csv](results/tables/q3_tcga_to_treated_pathways.csv)). 60 gene sets
+scored in all three cohorts:
+
+| comparison | ρ | p | direction agrees |
+|---|---|---|---|
+| TCGA OS z ↔ JAVELIN sunitinib PFS z | **0.725** | 6×10⁻¹¹ | 67% |
+| TCGA OS z ↔ **CheckMate everolimus OS z** | **0.354** | 0.006 | **70%** |
+| JAVELIN sunitinib PFS z ↔ CheckMate everolimus OS z | 0.396 | 0.002 | — |
+| TCGA stage-IV-vs-I t ↔ JAVELIN PFS z | 0.676 | 3×10⁻⁹ | — |
+
+The CheckMate column is the stricter test, because it is **endpoint-matched** — TCGA OS against
+CheckMate OS, rather than OS against PFS. Transfer is weaker there (0.354 vs 0.725), exactly the
+attenuation Q1 documented, but it is still significant and the *direction* agrees for 70% of
+pathways — slightly more often than for JAVELIN. So progression biology survives into refractory
+disease as a **ranking**, while its effect *magnitudes* shrink toward zero.
+
+Cell cycle, angiogenesis and organic-acid metabolism agree across all three cohorts and in both
+the progression and the survival framing.
 
 **The ccRCC immune paradox, quantified.** Immune infiltration is *higher* in stage IV and grade 4
 (NES +3.5 / +3.7), associates with worse OS crudely (logHR +0.19), but that association vanishes
@@ -195,17 +369,60 @@ the role it is actually eligible to play:
 ## What this means for building the model
 
 1. **Don't pool the cohorts into one training set.** Use TCGA to learn structure and the
-   progression/mediation layer; use JAVELIN to identify treatment effects. Transfer *constraints*
-   (which edges exist, which features are reliable), not parameters.
-2. **Filter the feature space by measurement transfer before anything else.** 7,990 of 13,897
-   genes pass ρ≥0.80 + adequate variance; building on the rest is building on pipeline artefacts.
-3. **Specify stage as a mediator, not a covariate, for proliferation and immune features.**
+   progression/mediation layer; use the two trials to identify treatment effects. Transfer
+   *constraints* (which edges exist, which features are stable), not parameters.
+
+2. **Put line of therapy and comparator class in the model as explicit nodes.** This is the
+   single biggest change the CheckMate data forces. Prognostic strength decays with line
+   (median |z| 2.49 → 1.45 → 0.86), and the sign of effect modification depends on what the
+   control arm targets. A model fitted on one trial silently absorbs both into its coefficients
+   and then fails to transfer — demonstrated directly in Q2b.
+
+3. **Model the feature layer, not raw genes**, and filter by construct transfer. 38 of 53
+   features are construct-stable across all three cohorts; those are the candidate nodes.
+
+4. **Specify stage as a mediator, not a covariate, for proliferation and immune features.**
    The attenuation percentages in Q3-E give the empirical basis.
-4. **Treat "immune score" as question-dependent**, with separate nodes for prognosis and for
+
+5. **Treat "immune score" as question-dependent**, with separate nodes for prognosis and for
    treatment-effect modification.
-5. **Expect heterogeneity of magnitude, not of sign**, for ave+axi vs sunitinib. Evaluate CATE
-   models with calibration/GATES/Qini and a permutation null — not with ATE recovery, which any
-   model passes.
+
+6. **Validate every CATE model with the full battery, and be willing to publish the negative.**
+   GATES + BLP + Qini + a permutation null. In JAVELIN that battery passed; in CheckMate it
+   failed decisively, and the failure is more informative than the JAVELIN success because it
+   bounds where benefit models can be trusted. ATE recovery is not a validation — every model
+   passes it.
+
+7. **Expect heterogeneity of magnitude, not of sign.** In JAVELIN no targeted policy beat
+   "treat everyone"; in CheckMate there was no usable heterogeneity at all. The value of a CATE
+   model in RCC is prioritisation, trial enrichment and de-escalation — not arm selection.
+
+## What dropping Xena changed
+
+The UCSC Xena matrix (RSEM/hg19) was the pre-GDC legacy pipeline, kept here only as a
+*measurement replicate* — the same 533 tumours processed by different software — which gave a
+cross-pipeline reliability score used as a fourth portability filter. It has now been removed.
+The archived outputs are in [results/_legacy_xena/](results/_legacy_xena/).
+
+**Cost: none.** The reliability filter was **non-binding** — every feature it rejected was
+already rejected by construct transfer. The portable set did not lose a single member.
+
+**Benefit: it fixed a silent bug.** Features had to be scorable in *all* matrices to enter the
+analysis. The legacy Xena annotation calls interleukin-8 by its deprecated symbol **`IL8`**,
+whereas GDC and JAVELIN both use the current **`CXCL8`** — so `CXCL8` matched in two of three
+matrices and was dropped **from the entire analysis**: every table, every model, all 52 features.
+
+Removing Xena restores it. The feature set is now 53, and `CXCL8` lands straight in the portable
+set (TCGA OS HR **1.30**, p=2×10⁻⁴; JAVELIN sunitinib PFS HR **1.19**, p=0.01; construct
+transfer 0.90) — a well-known marker of immunotherapy resistance in RCC that this pipeline had
+been discarding on an annotation technicality.
+
+Net effect: **11 portable features → 12**, and one fewer criterion to satisfy.
+
+What was genuinely lost is the *empirical* basis for the DAG's measurement edges. Those four
+edges are now one edge typed `prior` rather than `measurement`, and the DAG has 26 edges rather
+than 29. The descriptive finding itself still stands as a recorded result: median per-gene
+Spearman between the two pipelines was 0.83, with 42% of genes below 0.80.
 
 ## Honest limitations
 
@@ -214,13 +431,26 @@ the role it is actually eligible to play:
   no observational treatment-effect estimate is possible — correctly so, given unmeasured IMDC
   risk, performance status and subsequent lines of therapy.
 - **JAVELIN has PFS only, no OS, no IMDC risk, no sarcomatoid status, no prior nephrectomy** in
-  the supplement, so CATE models cannot adjust for or discover effects involving them.
+  the supplement, so CATE models on that cohort cannot adjust for or discover effects involving
+  them. CheckMate *does* supply IMDC/MSKCC risk, sarcomatoid status and prior-therapy count,
+  which is why the JAVELIN limitation is now visible as a limitation rather than a blind spot.
+- **CheckMate is small for heterogeneity work**: 250 randomised patients with RNA-seq against
+  JAVELIN's 726. Its negative CATE result is supported by the permutation null, but a modest
+  true effect would not be detectable.
+- **CheckMate is 95% FFPE and 2nd+ line.** Fixation and heavy pre-treatment are confounded with
+  the refractory setting, so "prognosis decays with line of therapy" is the most natural reading
+  of the Q1 attenuation but not the only one — an FFPE/platform contribution cannot be excluded
+  from these data alone.
 - Stage is missing for 17% and grade for 19% of TCGA patients (the mediation analysis runs on
   n=426), because those samples carry a non-KIRC diagnosis record in the GDC colData.
 - Supplementary table S20 (FCGR genotypes) was excluded: its IDs are in a different anonymisation
   namespace and have zero overlap with the clinical IDs.
 - The CATE is estimated on 18-month restricted mean PFS; JAVELIN follow-up in this cut tops out
   at 23.6 months, so nothing can be said about long-term or OS benefit.
+- **Measurement error is now assumed, not measured.** With the second TCGA pipeline gone there
+  is no longer any empirical handle on how much of a feature is assay artefact. The one partial
+  replacement is the recipe check against Braun's published scores (median ρ = 0.990), which
+  validates the *scoring* step but not the upstream sequencing and normalisation.
 
 ## Highest-value next additions
 
@@ -230,5 +460,13 @@ the role it is actually eligible to play:
 2. **TCGA somatic mutations / CNV** (VHL, PBRM1, BAP1, SETD2, 9p21, 14q loss) — currently the
    driver layer of the DAG rests on prior biology only, while JAVELIN *has* mutation data (18,241
    genes × 738 patients, already parsed to `data/derived/javelin_mutations.pkl` and unused so far).
-3. **A third cohort with IO treatment and OS** (IMmotion151, CheckMate 009/010/025) to test
-   whether the effect-modification structure found in JAVELIN replicates.
+3. ~~A third cohort with IO treatment and OS.~~ **Done** — CheckMate 009/010/025 is in the
+   pipeline as of 2026-12-18. The next cohort that would add something genuinely new is
+   **IMmotion151** (atezolizumab+bevacizumab vs sunitinib, 823 patients, randomised): it is a
+   1st-line trial with a VEGF-targeting comparator, so it would separate "line of therapy" from
+   "comparator class" — the two explanations currently entangled in the Q1 and Q2b results.
+   It needs an EGA/Roche data-use agreement; see [DATASETS.md](DATASETS.md).
+4. **Mutations and CNV are now available and still unused.** CheckMate ships driver status
+   (VHL, PBRM1, BAP1, SETD2, KDM5C, TP53…) for 454 patients and GISTIC peaks for 417, and
+   JAVELIN has an 18,241-gene mutation matrix. This is the quickest way to put real evidence
+   under the DAG's driver layer, which currently rests on prior biology alone.
